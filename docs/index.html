@@ -63,6 +63,7 @@ footer{max-width:1280px;margin:0 auto;padding:0 18px 30px;color:var(--mute);font
     <div class="card"><div class="ch">账户资金曲线<span class="r">灰色虚线：沪深300 参考</span></div><div class="cb"><div class="chart" id="liveEq"></div></div></div>
     <div class="card"><div class="ch">模拟成交<span class="r" id="liveTN"></span></div><div class="cb scroll" id="liveT"></div></div>
   </div>
+  <div class="card"><div class="ch">成交与提醒<span class="r">买入、卖出、跌停时提示</span></div><div class="cb scroll" id="evts" style="max-height:220px"></div></div>
   <div class="card"><div class="ch">2026 年历史回测<span class="r">样本外 · 初始 100 万</span></div>
     <div class="cb"><div class="kpis" id="btK"></div>
       <div class="grid2" style="margin-top:14px"><div class="chart" id="btEq"></div><div class="chart" id="btMon"></div></div></div></div>
@@ -150,7 +151,7 @@ async function load(){
     `<div class="k2">${kbox('持仓',(L.positions||[]).length+' 只')+kbox('已平仓',L.trades.length+' 笔','',L.trades.length?`胜率 ${Math.round(wins/L.trades.length*100)}%`:'')}</div>`+
     (P.pick?kbox('今日选股',P.pick.bought?esc(P.pick.name):'空仓','',P.pick.bought?`${P.pick.code} · 09:25 买入 ${P.pick.price.toFixed(2)}`:'今天没有买入'):kbox('今日选股','—','','09:25 后出结果'));
   drawFocus();
-  eqChart('#liveEq',L.equity,L.bench,cap);$('#liveTN').textContent=L.trades.length+' 笔';$('#liveT').innerHTML=tradeTable(L.trades);
+  eqChart('#liveEq',L.equity,L.bench,cap);$('#liveTN').textContent=L.trades.length+' 笔';$('#liveT').innerHTML=tradeTable(L.trades);events(L.events);
   const B=P.backtest,s=B.summary;
   $('#btK').innerHTML=kbox('全年收益',pct(s.total),cls(s.total))+kbox('最大回撤',pct(s.mdd),'down')+kbox('胜率',Math.round(s.win*100)+'%')+kbox('成交笔数',s.n)+kbox('平均每笔',pct(s.avg),cls(s.avg))+kbox('同期沪深300',pct(B.bench_total),cls(B.bench_total));
   eqChart('#btEq',B.equity,B.bench,B.capital);
@@ -160,5 +161,11 @@ async function load(){
       label:{show:true,position:'top',color:C.sub,fontSize:10,formatter:p=>p.value.toFixed(1)}}]},true);
   $('#btTN').textContent=B.trades.length+' 笔';$('#btT').innerHTML=tradeTable(B.trades);
 }
+function beep(){try{const c=new (window.AudioContext||window.webkitAudioContext)();[0,0.25,0.5].forEach(t=>{const o=c.createOscillator(),g=c.createGain();o.frequency.value=880;o.connect(g);g.connect(c.destination);g.gain.setValueAtTime(0.2,c.currentTime+t);o.start(c.currentTime+t);o.stop(c.currentTime+t+0.15);});}catch(e){}}
+function toast(x){const d=document.createElement('div');d.style.cssText='position:fixed;right:16px;bottom:16px;z-index:9999;max-width:340px;padding:12px 14px;border-radius:10px;background:#111a2e;color:#fff;box-shadow:0 8px 30px rgba(0,0,0,.5);border-left:5px solid '+(x.level==='risk'?'#22c55e':(x.level==='good'?'#ff4d5e':'#60a5fa'));
+  d.innerHTML=`<div style="font-weight:600">${x.title}</div><div style="opacity:.75;font-size:12px;margin-top:4px">${x.detail?x.detail+' · ':''}${x.t.slice(5,16)}</div>`;d.onclick=()=>d.remove();document.body.appendChild(d);setTimeout(()=>d.remove(),20000);beep();}
+function events(E){E=E||[];const lc={good:'#ff4d5e',risk:'#22c55e',info:'#60a5fa'};
+  document.getElementById('evts').innerHTML=E.slice().reverse().map(x=>`<div style="display:flex;gap:10px;padding:6px 0;border-bottom:1px solid rgba(255,255,255,.06)"><span style="width:4px;border-radius:2px;background:${lc[x.level]||'#888'}"></span><span style="opacity:.6;font-size:12px;white-space:nowrap">${x.t.slice(5,16)}</span><span>${x.title}${x.detail?` <span style="opacity:.6">${x.detail}</span>`:''}</span></div>`).join('')||'<div style="opacity:.6">暂无</div>';
+  const last=localStorage.getItem('evSeen')||'';const fresh=E.filter(x=>x.t>last);if(fresh.length){localStorage.setItem('evSeen',fresh[fresh.length-1].t);if(last)fresh.slice(-3).forEach(toast);}}
 load();setInterval(load,60000);
 </script></body></html>
