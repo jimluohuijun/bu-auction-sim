@@ -22,7 +22,10 @@ main{max-width:1200px;margin:0 auto;padding:16px;display:grid;gap:14px}
     <div class="card"><div class="ch">今日选股<span class="r" id="pickDay"></span></div><div class="cb" id="pick"></div></div>
     <div class="card"><div class="ch">当前持仓</div><div class="cb scroll" id="pos"></div></div>
   </div>
-  <div class="card"><div class="ch">实盘模拟 · 资金曲线 vs 沪深300</div><div class="cb"><div class="chart" id="liveEq"></div></div></div>
+  <div class="grid2">
+    <div class="card"><div class="ch">实盘模拟 · 每日资金曲线 vs 沪深300</div><div class="cb"><div class="chart" id="liveEq"></div></div></div>
+    <div class="card"><div class="ch">实盘模拟 · 盘中总资产<span class="r" id="intraDay"></span></div><div class="cb"><div class="chart" id="liveIntra"></div></div></div>
+  </div>
   <div class="card"><div class="ch">实盘模拟 · 成交记录<span class="r" id="liveTN"></span></div><div class="cb scroll" id="liveT"></div></div>
   <div class="card"><div class="ch">2026 年历史回测（每月只用之前的数据训练，样本外）<span class="r">初始 100 万</span></div><div class="cb">
     <div class="kpis" id="btK"></div><div class="grid2" style="margin-top:12px"><div class="chart" id="btEq"></div><div class="chart" id="btMon"></div></div>
@@ -38,10 +41,10 @@ const kpi=(l,v,c='')=>`<div class="kpi"><div class="l">${l}</div><div class="v $
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 function tradeTable(T){if(!T.length)return '<div class="empty">暂无成交</div>';
   return `<table><tr><th>股票</th><th>代码</th><th>买入日</th><th>买入价</th><th>卖出日</th><th>卖出价</th><th>收益</th></tr>${T.slice().reverse().map(t=>`<tr><td>${esc(t.name)}</td><td>${t.code}</td><td>${t.buy_date}</td><td>${t.buy_price.toFixed(2)}</td><td>${t.sell_date}</td><td>${t.sell_price.toFixed(2)}</td><td class="${cls(t.ret)}">${pct(t.ret)}</td></tr>`).join('')}</table>`;}
-function eqChart(el,rows,bench,cap){const c=echarts.init($(el));const d=rows.map(r=>r.date);
+function eqChart(el,rows,bench,cap){const c=echarts.getInstanceByDom($(el))||echarts.init($(el));const d=rows.map(r=>r.date);
   c.setOption({tooltip:{trigger:'axis',valueFormatter:v=>v==null?'—':v.toFixed(2)+'%'},legend:{top:0},grid:{left:50,right:16,top:30,bottom:30},xAxis:{type:'category',data:d},yAxis:{type:'value',axisLabel:{formatter:'{value}%'}},
-    series:[{name:'模拟账户',type:'line',showSymbol:false,data:rows.map(r=>+((r.equity/cap-1)*100).toFixed(2)),lineStyle:{width:2,color:'#d81e2c'},itemStyle:{color:'#d81e2c'}},
-            {name:'沪深300',type:'line',showSymbol:false,data:bench.map(v=>v==null?null:+(v*100).toFixed(2)),lineStyle:{width:1.5,color:'#1d4ed8'},itemStyle:{color:'#1d4ed8'}}]});return c;}
+    series:[{name:'模拟账户',type:'line',showSymbol:rows.length<15,symbolSize:7,data:rows.map(r=>+((r.equity/cap-1)*100).toFixed(2)),lineStyle:{width:2,color:'#d81e2c'},itemStyle:{color:'#d81e2c'}},
+            {name:'沪深300',type:'line',showSymbol:rows.length<15,symbolSize:5,data:bench.map(v=>v==null?null:+(v*100).toFixed(2)),lineStyle:{width:1.5,color:'#1d4ed8'},itemStyle:{color:'#1d4ed8'}}]});return c;}
 async function load(){
   const P=await (await fetch('data/public.json?t='+Date.now())).json();
   $('#upd').textContent=`北京时间 ${P.updated.slice(5,16)} 更新 · 程序状态：${P.status}`;
@@ -53,11 +56,17 @@ async function load(){
   $('#pick').innerHTML=P.pick?(P.pick.name?`<div class="pick">${esc(P.pick.name)} <span class="note">${P.pick.code}</span></div><div>${P.pick.bought?`09:25 模拟买入 · 买入价 ${P.pick.price.toFixed(2)}`:'今天没有达到买入条件，空仓'}</div>`:'<div class="empty">今天空仓</div>'):'<div class="empty">今天 09:25 后出结果</div>';
   $('#pos').innerHTML=L.positions.length?`<table><tr><th>股票</th><th>代码</th><th>买入日</th><th>买入价</th><th>股数</th><th>现价</th><th>浮动盈亏</th></tr>${L.positions.map(p=>`<tr><td>${esc(p.name)}</td><td>${p.code}</td><td>${p.buy_date}</td><td>${p.buy_price.toFixed(2)}</td><td>${p.shares}</td><td>${p.last.toFixed(2)}</td><td class="${cls(p.ret)}">${pct(p.ret)}</td></tr>${p.note?`<tr><td colspan="7" class="note" style="text-align:left">注：${esc(p.note)}</td></tr>`:''}`).join('')}</table>`:'<div class="empty">空仓</div>';
   eqChart('#liveEq',L.equity,L.bench,cap);
+  const I=L.intraday;if(I&&I.points.length){$('#intraDay').textContent=I.date+' · 相对昨日收盘';
+    const ci=echarts.getInstanceByDom($('#liveIntra'))||echarts.init($('#liveIntra'));
+    ci.setOption({tooltip:{trigger:'axis',valueFormatter:v=>v==null?'—':v.toFixed(2)+'%'},legend:{top:0},grid:{left:50,right:16,top:30,bottom:30},xAxis:{type:'category',data:I.points.map(p=>p.t)},yAxis:{type:'value',scale:true,axisLabel:{formatter:'{value}%'}},
+      series:[{name:'模拟账户',type:'line',showSymbol:I.points.length<15,data:I.points.map(p=>+((p.equity/I.base-1)*100).toFixed(2)),lineStyle:{width:2,color:'#d81e2c'},itemStyle:{color:'#d81e2c'}},
+              {name:'沪深300',type:'line',showSymbol:I.points.length<15,data:I.points.map(p=>p.hs==null?null:+(p.hs*100).toFixed(2)),lineStyle:{width:1.5,color:'#1d4ed8'},itemStyle:{color:'#1d4ed8'}}]});}
+  else $('#liveIntra').innerHTML='<div class="empty">交易时段（09:30–15:00）每 5 分钟记一个点</div>';
   $('#liveTN').textContent=L.trades.length+' 笔';$('#liveT').innerHTML=tradeTable(L.trades);
   const B=P.backtest,s=B.summary;
   $('#btK').innerHTML=kpi('全年收益',pct(s.total),cls(s.total))+kpi('同期沪深300',pct(B.bench_total),cls(B.bench_total))+kpi('最大回撤',pct(s.mdd),'down')+kpi('胜率',pct(s.win,0).replace('+',''))+kpi('成交笔数',s.n)+kpi('平均每笔',pct(s.avg),cls(s.avg));
   eqChart('#btEq',B.equity,B.bench,B.capital);
-  const m=echarts.init($('#btMon'));m.setOption({tooltip:{trigger:'axis',valueFormatter:v=>v.toFixed(2)+'%'},grid:{left:50,right:16,top:30,bottom:30},title:{text:'月度收益',textStyle:{fontSize:13}},xAxis:{type:'category',data:B.monthly.map(x=>x.month.slice(5)+'月')},yAxis:{type:'value',axisLabel:{formatter:'{value}%'}},
+  const m=echarts.getInstanceByDom($('#btMon'))||echarts.init($('#btMon'));m.setOption({tooltip:{trigger:'axis',valueFormatter:v=>v.toFixed(2)+'%'},grid:{left:50,right:16,top:30,bottom:30},title:{text:'月度收益',textStyle:{fontSize:13}},xAxis:{type:'category',data:B.monthly.map(x=>x.month.slice(5)+'月')},yAxis:{type:'value',axisLabel:{formatter:'{value}%'}},
     series:[{type:'bar',data:B.monthly.map(x=>({value:+(x.ret*100).toFixed(2),itemStyle:{color:x.ret>=0?'#d81e2c':'#0b8a4a'}}))}]});
   $('#btTN').textContent=B.trades.length+' 笔';$('#btT').innerHTML=tradeTable(B.trades);
 }
