@@ -149,7 +149,8 @@ async function load(){
   $('#acct').innerHTML=kbox('总资产',money(eq),'',`持仓市值 ${money(mv)} · 现金 ${money(eq-mv)}`)+
     `<div class="k2">${kbox('累计收益',pct(tot),cls(tot))+kbox('今日盈亏',smoney(dp),cls(dp))}</div>`+
     `<div class="k2">${kbox('持仓',(L.positions||[]).length+' 只')+kbox('已平仓',L.trades.length+' 笔','',L.trades.length?`胜率 ${Math.round(wins/L.trades.length*100)}%`:'')}</div>`+
-    (P.pick?kbox('今日选股',P.pick.bought?esc(P.pick.name):'空仓','',P.pick.bought?`${P.pick.code} · 09:25 买入 ${P.pick.price.toFixed(2)}`:'今天没有买入'):kbox('今日选股','—','','09:25 后出结果'));
+    `<div class="k2">${(P.pick?kbox('今日选股',P.pick.bought?esc(P.pick.name):'空仓','',P.pick.bought?`${P.pick.code} · 09:25 买入 ${P.pick.price.toFixed(2)}`:'今天没有买入'):kbox('今日选股','—','','09:25 后出结果'))
+      +(P.hot_pick?kbox('人气版推荐',P.hot_pick.ok?esc(P.hot_pick.name):'空仓','',P.hot_pick.ok?`${P.hot_pick.code} · ${P.hot_pick.same?'与今日选股相同':'与今日选股不同'} · 不下单`:'只推荐，不下单'):kbox('人气版推荐','—','','09:25 后出结果 · 不下单'))}</div>`;
   drawFocus();
   eqChart('#liveEq',L.equity,L.bench,cap);$('#liveTN').textContent=L.trades.length+' 笔';$('#liveT').innerHTML=tradeTable(L.trades);events(L.events);
   const B=P.backtest,s=B.summary;
