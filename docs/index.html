@@ -163,10 +163,12 @@ async function load(){
   $('#btTN').textContent=B.trades.length+' 笔';$('#btT').innerHTML=tradeTable(B.trades);
 }
 function beep(){try{const c=new (window.AudioContext||window.webkitAudioContext)();[0,0.25,0.5].forEach(t=>{const o=c.createOscillator(),g=c.createGain();o.frequency.value=880;o.connect(g);g.connect(c.destination);g.gain.setValueAtTime(0.2,c.currentTime+t);o.start(c.currentTime+t);o.stop(c.currentTime+t+0.15);});}catch(e){}}
-function toast(x){const d=document.createElement('div');d.style.cssText='position:fixed;right:16px;bottom:16px;z-index:9999;max-width:340px;padding:12px 14px;border-radius:10px;background:#111a2e;color:#fff;box-shadow:0 8px 30px rgba(0,0,0,.5);border-left:5px solid '+(x.level==='risk'?'#22c55e':(x.level==='good'?'#ff4d5e':'#60a5fa'));
-  d.innerHTML=`<div style="font-weight:600">${x.title}</div><div style="opacity:.75;font-size:12px;margin-top:4px">${x.detail?x.detail+' · ':''}${x.t.slice(5,16)}</div>`;d.onclick=()=>d.remove();document.body.appendChild(d);setTimeout(()=>d.remove(),20000);beep();}
+function toast(x){let box=document.getElementById('toastBox');if(!box){box=document.createElement('div');box.id='toastBox';box.style.cssText='position:fixed;right:16px;bottom:16px;z-index:9999;display:flex;flex-direction:column;gap:10px;align-items:flex-end';document.body.appendChild(box);}
+  const d=document.createElement('div');d.style.cssText='max-width:340px;padding:12px 14px;border-radius:10px;background:#111a2e;color:#fff;box-shadow:0 8px 30px rgba(0,0,0,.5);border-left:5px solid '+(x.level==='risk'?'#22c55e':(x.level==='good'?'#ff4d5e':'#60a5fa'));
+  d.innerHTML=`<div style="font-weight:600">${x.title}</div><div style="opacity:.75;font-size:12px;margin-top:4px">${x.detail?x.detail+' · ':''}${x.t.slice(5,16)}</div>`;d.onclick=()=>d.remove();box.appendChild(d);setTimeout(()=>d.remove(),20000);beep();}
 function events(E){E=E||[];const lc={good:'#ff4d5e',risk:'#22c55e',info:'#60a5fa'};
   document.getElementById('evts').innerHTML=E.slice().reverse().map(x=>`<div style="display:flex;gap:10px;padding:6px 0;border-bottom:1px solid rgba(255,255,255,.06)"><span style="width:4px;border-radius:2px;background:${lc[x.level]||'#888'}"></span><span style="opacity:.6;font-size:12px;white-space:nowrap">${x.t.slice(5,16)}</span><span>${x.title}${x.detail?` <span style="opacity:.6">${x.detail}</span>`:''}</span></div>`).join('')||'<div style="opacity:.6">暂无</div>';
   const last=localStorage.getItem('evSeen')||'';const fresh=E.filter(x=>x.t>last);if(fresh.length){localStorage.setItem('evSeen',fresh[fresh.length-1].t);if(last)fresh.slice(-3).forEach(toast);}}
 load();setInterval(load,60000);
+if(location.hash==='#demo')setTimeout(()=>[{t:'2026-12-11 10:15:06',level:'good',title:'卖出 电科网安 +21,350 元',detail:'22.48 → 24.93'},{t:'2026-12-11 14:20:00',level:'risk',title:'电科网安 跌停，暂时卖不出',detail:''}].forEach((x,i)=>setTimeout(()=>toast(x),i*300)),1500);   // 演示弹窗，不改任何数据
 </script></body></html>
