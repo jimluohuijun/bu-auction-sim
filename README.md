@@ -1,4 +1,4 @@
-# 竞价选股 · 模拟交易结果
+# 日盈量化选股 · 模拟交易结果
 
 **在线浏览：** https://jimluohuijun.github.io/bu-auction-sim/
 
