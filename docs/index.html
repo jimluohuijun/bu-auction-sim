@@ -51,7 +51,7 @@ async function load(){
   $('#liveK').innerHTML=kpi('总资产',money(eq))+kpi('累计收益',pct(eq/cap-1),cls(eq/cap-1))+kpi('同期沪深300',pct(L.hs300_ret),cls(L.hs300_ret))+kpi('已平仓',L.trades.length+' 笔')+kpi('胜率',L.trades.length?pct(L.trades.filter(t=>t.ret>0).length/L.trades.length,0).replace('+',''):'—');
   $('#pickDay').textContent=P.pick?P.pick.date:'';
   $('#pick').innerHTML=P.pick?(P.pick.name?`<div class="pick">${esc(P.pick.name)} <span class="note">${P.pick.code}</span></div><div>${P.pick.bought?`09:25 模拟买入 · 买入价 ${P.pick.price.toFixed(2)}`:'今天没有达到买入条件，空仓'}</div>`:'<div class="empty">今天空仓</div>'):'<div class="empty">今天 09:25 后出结果</div>';
-  $('#pos').innerHTML=L.positions.length?`<table><tr><th>股票</th><th>代码</th><th>买入日</th><th>买入价</th><th>现价</th><th>浮动盈亏</th></tr>${L.positions.map(p=>`<tr><td>${esc(p.name)}</td><td>${p.code}</td><td>${p.buy_date}</td><td>${p.buy_price.toFixed(2)}</td><td>${p.last.toFixed(2)}</td><td class="${cls(p.ret)}">${pct(p.ret)}</td></tr>`).join('')}</table>`:'<div class="empty">空仓</div>';
+  $('#pos').innerHTML=L.positions.length?`<table><tr><th>股票</th><th>代码</th><th>买入日</th><th>买入价</th><th>股数</th><th>现价</th><th>浮动盈亏</th></tr>${L.positions.map(p=>`<tr><td>${esc(p.name)}</td><td>${p.code}</td><td>${p.buy_date}</td><td>${p.buy_price.toFixed(2)}</td><td>${p.shares}</td><td>${p.last.toFixed(2)}</td><td class="${cls(p.ret)}">${pct(p.ret)}</td></tr>${p.note?`<tr><td colspan="7" class="note" style="text-align:left">注：${esc(p.note)}</td></tr>`:''}`).join('')}</table>`:'<div class="empty">空仓</div>';
   eqChart('#liveEq',L.equity,L.bench,cap);
   $('#liveTN').textContent=L.trades.length+' 笔';$('#liveT').innerHTML=tradeTable(L.trades);
   const B=P.backtest,s=B.summary;
