@@ -2,7 +2,6 @@
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>日盈量化选股 · 模拟交易实况</title>
 <meta name="theme-color" content="#0a1120">
-<script src="https://cdn.jsdelivr.net/npm/echarts@5.5.0/dist/echarts.min.js"></script>
 <style>
 :root{--bg:#0a1120;--card:#121d33;--card2:#16233d;--line:#24324f;--text:#eaf0fa;--sub:#93a3bf;--mute:#64748b;
   --up:#ff4d5e;--up2:rgba(255,77,94,.16);--down:#22c55e;--down2:rgba(34,197,94,.14);--cyan:#38bdf8;--amber:#fbbf24}
@@ -78,15 +77,19 @@ const money=x=>x==null?'—':Math.round(x).toLocaleString('zh-CN');
 const smoney=x=>x==null?'—':(x>=0?'+':'-')+Math.abs(Math.round(x)).toLocaleString('zh-CN');
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const C={up:'#ff4d5e',down:'#22c55e',cy:'#38bdf8',am:'#fbbf24',sub:'#93a3bf',line:'#24324f',text:'#eaf0fa'};
-const ch=id=>echarts.getInstanceByDom($(id))||echarts.init($(id));
-addEventListener('resize',()=>['#mchart','#liveEq','#btEq','#btMon'].forEach(i=>echarts.getInstanceByDom($(i))?.resize()));
+/* 图表库（V1.69）：先显示文字，再下载图表库，下好了补画；取不到就过 20 秒再试 */
+let ECS=0;const ecWait=el=>{if(!el.children.length)el.innerHTML='<div class="empty" style="padding-top:90px">图表加载中…</div>'};
+function loadEc(){if(ECS||window.echarts)return;ECS=1;const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/echarts@5.5.0/dist/echarts.min.js';s.onload=()=>{if(!window.echarts)return s.onerror();if(P)show()};s.onerror=()=>{s.remove();setTimeout(()=>{ECS=0;loadEc()},20000)};document.head.appendChild(s);}
+const ch=id=>{const el=$(id);if(!window.echarts){ecWait(el);return{setOption(){}};}return echarts.getInstanceByDom(el)||echarts.init(el);};
+addEventListener('resize',()=>window.echarts&&['#mchart','#liveEq','#btEq','#btMon'].forEach(i=>echarts.getInstanceByDom($(i))?.resize()));
 const AX={axisLine:{lineStyle:{color:C.line}},axisLabel:{color:C.sub},splitLine:{lineStyle:{color:'rgba(36,50,79,.55)'}}};
 const TT={backgroundColor:'#0f182b',borderColor:C.line,textStyle:{color:C.text}};
+const fade=c=>({type:'linear',x:0,y:0,x2:0,y2:1,colorStops:[{offset:0,color:c},{offset:1,color:'rgba(10,17,32,0)'}]});
 let P=null,FI=0;
 function minuteAxis(){const a=[];const add=(s,e)=>{for(let t=s;t<=e;t++)a.push(String(Math.floor(t/60)).padStart(2,'0')+':'+String(t%60).padStart(2,'0'))};add(570,690);add(781,900);return a;}
 function drawFocus(){
   const F=(P.live.focus||[]);const box=$('#mchart');
-  if(!F.length){$('#fTabs').innerHTML='';$('#fHead').innerHTML='';$('#fDay').textContent='';const c=echarts.getInstanceByDom(box);if(c)c.dispose();
+  if(!F.length){$('#fTabs').innerHTML='';$('#fHead').innerHTML='';$('#fDay').textContent='';const c=window.echarts&&echarts.getInstanceByDom(box);if(c)c.dispose();
     box.innerHTML='<div class="empty">今天空仓<br><span style="font-size:12px">有持仓时这里显示买入点和实时分时</span></div>';return;}
   if(FI>=F.length)FI=0;const f=F[FI];
   $('#fTabs').innerHTML=F.length>1?F.map((x,i)=>`<button class="${i===FI?'on':''}" onclick="FI=${i};drawFocus()">${esc(x.name)}</button>`).join(''):'';
@@ -121,7 +124,7 @@ function drawFocus(){
            {type:'value',min:lo,max:hi,interval:(hi-lo)/4,position:'right',splitLine:{show:false},axisLine:{show:false},axisLabel:{formatter:v=>pct(v/ref-1,1),color:v=>v>=ref?C.up:C.down}},
            {type:'value',gridIndex:1,show:false}],
     series:[{name:'价格',type:'line',data:price,showSymbol:false,lineStyle:{width:2,color:r>=0?C.up:C.down},connectNulls:true,
-        areaStyle:{origin:'start',color:new echarts.graphic.LinearGradient(0,0,0,1,[{offset:0,color:r>=0?'rgba(255,77,94,.32)':'rgba(34,197,94,.28)'},{offset:1,color:'rgba(10,17,32,0)'}])},
+        areaStyle:{origin:'start',color:fade(r>=0?'rgba(255,77,94,.32)':'rgba(34,197,94,.28)')},
         markLine:{symbol:'none',silent:true,data:[{yAxis:f.buy_price,lineStyle:{color:C.am,type:'dashed',width:1.3},label:{formatter:'买入 '+f.buy_price.toFixed(2),color:C.am,position:'insideEndTop'}},
           ...(pc?[{yAxis:pc,lineStyle:{color:'#475569',type:'dotted'},label:{formatter:'昨收 '+pc.toFixed(2),color:C.sub,position:'insideStartBottom'}}]:[])]},
         markPoint:{symbol:'pin',symbolSize:40,label:{color:'#0a1120',fontSize:12,fontWeight:800},data:mk}},
@@ -133,13 +136,13 @@ function eqChart(id,rows,bench,cap){const d=rows.map(r=>r.date);const v=rows.map
   ch(id).setOption({backgroundColor:'transparent',tooltip:{trigger:'axis',...TT,valueFormatter:x=>x==null?'—':x.toFixed(2)+'%'},
     grid:{left:46,right:14,top:18,bottom:26},xAxis:{type:'category',data:d,boundaryGap:false,...AX,splitLine:{show:false},axisLabel:{color:C.sub,formatter:x=>x.slice(5)}},yAxis:{type:'value',...AX,axisLabel:{color:C.sub,formatter:'{value}%'}},
     series:[{name:'模拟账户',type:'line',data:v,showSymbol:rows.length<12,symbolSize:7,lineStyle:{width:2.4,color:col},itemStyle:{color:col},
-        areaStyle:{color:new echarts.graphic.LinearGradient(0,0,0,1,[{offset:0,color:end>=0?'rgba(255,77,94,.28)':'rgba(34,197,94,.25)'},{offset:1,color:'rgba(10,17,32,0)'}])}},
+        areaStyle:{color:fade(end>=0?'rgba(255,77,94,.28)':'rgba(34,197,94,.25)')}},
       {name:'沪深300',type:'line',data:bench.map(x=>x==null?null:+(x*100).toFixed(2)),showSymbol:false,lineStyle:{width:1.2,color:'#64748b',type:'dashed'},itemStyle:{color:'#64748b'}}]},true);}
 function tradeTable(T){if(!T.length)return '<div class="empty" style="padding:30px">暂无成交</div>';
   return `<table><tr><th>股票</th><th>买入</th><th class="hide-m">买价</th><th>卖出</th><th class="hide-m">卖价</th><th>收益</th></tr>${T.slice().reverse().map(t=>`<tr><td>${esc(t.name)}<div style="color:var(--mute);font-size:11px">${t.code}</div></td><td class="num">${t.buy_date.slice(5)}</td><td class="num hide-m">${t.buy_price.toFixed(2)}</td><td class="num">${t.sell_date.slice(5)}</td><td class="num hide-m">${t.sell_price.toFixed(2)}</td><td class="num ${cls(t.ret)}" style="font-weight:700">${pct(t.ret)}</td></tr>`).join('')}</table>`;}
 const kbox=(l,v,c='',h='')=>`<div class="k"><div class="l">${l}</div><div class="v num ${c}">${v}</div>${h?`<div class="h">${h}</div>`:''}</div>`;
-async function load(){
-  P=await (await fetch('data/public.json?t='+Date.now())).json();
+async function load(){try{P=await (await fetch('data/public.json?t='+Date.now())).json();show();}finally{loadEc();}}
+function show(){
   const live=['集合竞价','竞价结束','选股','等待开盘','盘中盯盘'].includes(P.status);
   $('#dot').className='dot'+(live?'':' off');$('#st').textContent=`${P.status} · 北京时间 ${P.updated.slice(5,16)}`;
   const L=P.live,cap=L.capital,eq=L.equity_now,tot=eq/cap-1;
@@ -170,5 +173,6 @@ function events(E){E=E||[];const lc={good:'#ff4d5e',risk:'#22c55e',info:'#60a5fa
   document.getElementById('evts').innerHTML=E.slice().reverse().map(x=>`<div style="display:flex;gap:10px;padding:6px 0;border-bottom:1px solid rgba(255,255,255,.06)"><span style="width:4px;border-radius:2px;background:${lc[x.level]||'#888'}"></span><span style="opacity:.6;font-size:12px;white-space:nowrap">${x.t.slice(5,16)}</span><span>${x.title}${x.detail?` <span style="opacity:.6">${x.detail}</span>`:''}</span></div>`).join('')||'<div style="opacity:.6">暂无</div>';
   const last=localStorage.getItem('evSeen')||'';const fresh=E.filter(x=>x.t>last);if(fresh.length){localStorage.setItem('evSeen',fresh[fresh.length-1].t);if(last)fresh.slice(-3).forEach(toast);}}
 load();setInterval(load,60000);
+setInterval(()=>{const d=new Date(Date.now()+8*3600e3),w=d.getUTCDay(),m=d.getUTCHours()*60+d.getUTCMinutes();if(w>0&&w<6&&m>=565&&m<575&&!document.hidden&&P&&!P.pick)load();},15000);   // V1.69：9:25–9:35 还没看到今日选股时，15 秒看一次
 if(location.hash==='#demo')setTimeout(()=>[{t:'2026-12-11 10:15:06',level:'good',title:'卖出 电科网安 +21,350 元',detail:'22.48 → 24.93'},{t:'2026-12-11 14:20:00',level:'risk',title:'电科网安 跌停，暂时卖不出',detail:''}].forEach((x,i)=>setTimeout(()=>toast(x),i*300)),1500);   // 演示弹窗，不改任何数据
 </script></body></html>
