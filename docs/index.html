@@ -63,7 +63,7 @@ footer{max-width:1280px;margin:0 auto;padding:0 18px 30px;color:var(--mute);font
     <div class="card"><div class="ch">模拟成交<span class="r" id="liveTN"></span></div><div class="cb scroll" id="liveT"></div></div>
   </div>
   <div class="card"><div class="ch">成交与提醒<span class="r">买入、卖出、跌停时提示</span></div><div class="cb scroll" id="evts" style="max-height:220px"></div></div>
-  <div class="card"><div class="ch">2026 年历史回测<span class="r">样本外 · 初始 100 万</span></div>
+  <div class="card"><div class="ch">2026 年历史回测<span class="r">样本外 · 初始 100 万 · 按 2026-12-27 以前的卖法算</span></div>
     <div class="cb"><div class="kpis" id="btK"></div>
       <div class="grid2" style="margin-top:14px"><div class="chart" id="btEq"></div><div class="chart" id="btMon"></div></div></div></div>
   <div class="card"><div class="ch">回测成交明细<span class="r" id="btTN"></span></div><div class="cb scroll" id="btT"></div></div>
@@ -105,13 +105,13 @@ function drawFocus(){
      <div style="margin-left:auto;text-align:right"><div class="tag ${r>=0?'t-up':'t-down'}">${f.sold?'本笔收益':'浮动盈亏'} ${pct(r)}</div>
        ${pnl==null?'':`<div class="num ${cls(pnl)}" style="font-size:20px;font-weight:800;margin-top:4px">${smoney(pnl)} 元</div>`}</div></div>
      <div class="meta"><span>买入 <b class="num">${f.buy_date.slice(5)} 09:25 · ${f.buy_price.toFixed(2)}</b></span><span>股数 <b class="num">${f.shares.toLocaleString()}</b></span>
-     ${f.sold?`<span>卖出 <b class="num">${f.sell_date.slice(5)} ${f.sell_time} · ${f.sell_price.toFixed(2)}</b></span>`:''}
+     ${(f.legs&&(f.legs.length>1||!f.sold)?f.legs.map(l=>`<span>${f.legs.length>1||f.sold?'':'已'}卖出一半 <b class="num">${l[0]} · ${l[1].toFixed(2)}</b></span>`).join(''):f.sold?`<span>卖出 <b class="num">${f.sell_date.slice(5)} ${f.sell_time} · ${f.sell_price.toFixed(2)}</b></span>`:'')}
      ${f.snap?`<span class="hide-m">今开 <b class="num">${(+f.snap.open).toFixed(2)}</b>　最高 <b class="num up">${(+f.snap.high).toFixed(2)}</b>　最低 <b class="num down">${(+f.snap.low).toFixed(2)}</b></span>`:''}</div>`;
   const price=ax.map(t=>mp[t]?mp[t][2]:null),avg=ax.map(t=>mp[t]?mp[t][4]:null),vol=ax.map(t=>mp[t]?mp[t][3]:null);
   const ref=pc||f.buy_price;const vals=[...price.filter(v=>v),f.buy_price,last];const span=Math.max(0.01,...vals.map(v=>Math.abs(v/ref-1)))*1.15;
   const lo=ref*(1-span),hi=ref*(1+span);
   const mk=[];if(f.buy_date===day)mk.push({name:'买',coord:['09:30',f.buy_price],itemStyle:{color:C.am}});
-  if(f.sold&&f.sell_date===day)mk.push({name:'卖',coord:[ax.includes(f.sell_time)?f.sell_time:'14:55',f.sell_price],itemStyle:{color:C.cy}});
+  (f.legs||(f.sold?[[f.sell_time,f.sell_price]]:[])).forEach(l=>{if(day===P.updated.slice(0,10)||f.sell_date===day)mk.push({name:'卖',coord:[ax.includes(l[0])?l[0]:'14:55',l[1]],itemStyle:{color:C.cy}});});
   const lastT=M.length?M[M.length-1]:null;
   if(box.querySelector('.empty'))box.innerHTML='';
   ch('#mchart').setOption({animationDuration:500,backgroundColor:'transparent',
@@ -127,7 +127,7 @@ function drawFocus(){
         areaStyle:{origin:'start',color:fade(r>=0?'rgba(255,77,94,.32)':'rgba(34,197,94,.28)')},
         markLine:{symbol:'none',silent:true,data:[{yAxis:f.buy_price,lineStyle:{color:C.am,type:'dashed',width:1.3},label:{formatter:'买入 '+f.buy_price.toFixed(2),color:C.am,position:'insideEndTop'}},
           ...(pc?[{yAxis:pc,lineStyle:{color:'#475569',type:'dotted'},label:{formatter:'昨收 '+pc.toFixed(2),color:C.sub,position:'insideStartBottom'}}]:[])]},
-        markPoint:{symbol:'pin',symbolSize:40,label:{color:'#0a1120',fontSize:12,fontWeight:800},data:mk}},
+        markPoint:{symbol:'pin',symbolSize:40,label:{formatter:'{b}',color:'#0a1120',fontSize:12,fontWeight:800},data:mk}},
       {name:'均价',type:'line',data:avg,showSymbol:false,connectNulls:true,lineStyle:{width:1,color:C.am,opacity:.65}},
       ...(lastT&&!f.sold?[{type:'effectScatter',data:[[lastT[1],lastT[2]]],symbolSize:8,rippleEffect:{scale:3.5,brushType:'stroke'},itemStyle:{color:r>=0?C.up:C.down},z:5,tooltip:{show:false}}]:[]),
       {name:'量',type:'bar',xAxisIndex:1,yAxisIndex:2,data:vol.map((v,i)=>({value:v,itemStyle:{color:i&&price[i]!=null&&price[i-1]!=null&&price[i]<price[i-1]?'rgba(34,197,94,.6)':'rgba(255,77,94,.6)'}})),barWidth:'70%'}]},true);
@@ -147,15 +147,15 @@ function show(){
   $('#dot').className='dot'+(live?'':' off');$('#st').textContent=`${P.status} · 北京时间 ${P.updated.slice(5,16)}`;
   const L=P.live,cap=L.capital,eq=L.equity_now,tot=eq/cap-1;
   const today=P.updated.slice(0,10);const prevRows=L.equity.filter(e=>e.date<today);const prevEq=prevRows.length?prevRows[prevRows.length-1].equity:cap;const dp=eq-prevEq;
-  const wins=L.trades.filter(t=>t.ret>0).length;const mv=(L.positions||[]).reduce((s,p)=>s+p.shares*p.last,0);
+  const cn=L.closed?L.closed.n:L.trades.length,wr=L.closed?L.closed.win:(cn?L.trades.filter(t=>t.ret>0).length/cn:null);const mv=(L.positions||[]).reduce((s,p)=>s+p.shares*p.last,0);
   $('#since').textContent=`${L.started} 起 · 初始 ${money(cap)}`;
   $('#acct').innerHTML=kbox('总资产',money(eq),'',`持仓市值 ${money(mv)} · 现金 ${money(eq-mv)}`)+
     `<div class="k2">${kbox('累计收益',pct(tot),cls(tot))+kbox('今日盈亏',smoney(dp),cls(dp))}</div>`+
-    `<div class="k2">${kbox('持仓',(L.positions||[]).length+' 只')+kbox('已平仓',L.trades.length+' 笔','',L.trades.length?`胜率 ${Math.round(wins/L.trades.length*100)}%`:'')}</div>`+
+    `<div class="k2">${kbox('持仓',(L.positions||[]).length+' 只')+kbox('已平仓',cn+' 笔','',cn?`胜率 ${Math.round(wr*100)}%`:'')}</div>`+
     `<div class="k2">${(P.pick?kbox('今日选股',P.pick.bought?esc(P.pick.name):'空仓','',P.pick.bought?`${P.pick.code} · 09:25 买入 ${P.pick.price.toFixed(2)}`:'今天没有买入'):kbox('今日选股','—','','09:25 后出结果'))
       +(P.hot_pick?kbox('参考选股（不买卖）',P.hot_pick.ok?esc(P.hot_pick.name):'空仓','',P.hot_pick.ok?`${P.hot_pick.code} · ${P.hot_pick.same?'与今日选股相同':'与今日选股不同'} · 只参考`:'只参考，不买卖'):kbox('参考选股（不买卖）','—','','09:25 后出结果'))}</div>`;
   drawFocus();
-  eqChart('#liveEq',L.equity,L.bench,cap);$('#liveTN').textContent=L.trades.length+' 笔';$('#liveT').innerHTML=tradeTable(L.trades);events(L.events);
+  eqChart('#liveEq',L.equity,L.bench,cap);$('#liveTN').textContent=cn+' 笔'+(L.trades.length>cn?`，分 ${L.trades.length} 次卖`:'');$('#liveT').innerHTML=tradeTable(L.trades);events(L.events);
   const B=P.backtest,s=B.summary;
   $('#btK').innerHTML=kbox('全年收益',pct(s.total),cls(s.total))+kbox('最大回撤',pct(s.mdd),'down')+kbox('胜率',Math.round(s.win*100)+'%')+kbox('成交笔数',s.n)+kbox('平均每笔',pct(s.avg),cls(s.avg))+kbox('同期沪深300',pct(B.bench_total),cls(B.bench_total));
   eqChart('#btEq',B.equity,B.bench,B.capital);
